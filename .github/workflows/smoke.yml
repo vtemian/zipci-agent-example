@@ -1,6 +1,12 @@
 name: ZipCI agent smoke test
 on:
   workflow_dispatch:
+    inputs:
+      zipci_sha:
+        description: Reviewed public vtemian/zipci commit (40 lowercase hex digits)
+        type: string
+        required: true
+        default: '26e2105d8961740e4beaf57812bfc22a9a0cdb59'
 
 permissions:
   contents: read
@@ -23,7 +29,7 @@ jobs:
     steps:
       - name: Fetch the approved ZipCI source
         env:
-          SHA: 353b1140ad477c9fc6d9fed47fba5497f6005f3f
+          SHA: ${{ inputs.zipci_sha }}
         run: |
           test -c /dev/kvm
           [[ $SHA =~ ^[0-9a-f]{40}$ ]]
