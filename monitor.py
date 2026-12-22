@@ -66,7 +66,11 @@ def diagnose_fetch(number=None):
     refs = ['refs/heads/main']
     if type(number) is int and number > 0:
         refs.append(f'refs/pull/{number}/head')
-    raw = b'x-access-token:' + Path('github.token').read_bytes().strip()
+    try:
+        raw = b'x-access-token:' + Path('github.token').read_bytes().strip()
+    except OSError:
+        print('HTTPS ref check unavailable', flush=True)
+        return
     env = dict(PATH=os.environ['PATH'], LANG='C', GIT_CONFIG_NOSYSTEM='1',
                GIT_CONFIG_GLOBAL='/dev/null', GIT_TERMINAL_PROMPT='0',
                GIT_ALLOW_PROTOCOL='https', GIT_CONFIG_COUNT='1',

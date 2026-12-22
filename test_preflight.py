@@ -19,10 +19,22 @@ class PreflightTest(unittest.TestCase):
             monitor.preflight()
             cli.assert_called_once_with('server', 'github', 'check', '--online', config=monitor.CONFIG)
             diagnose.assert_not_called()
-            result['branch_sha'] = 'b' * 40
-            with self.assertRaisesRegex(RuntimeError, 'wrong repository'):
-                monitor.preflight()
-            diagnose.assert_called_once_with()
+            invalid = dict(online=False, listener_active=False, repo='other/repo', branch='other',
+                           branch_sha='b' * 40, events=['push'])
+            for key, value in invalid.items():
+                with self.subTest(field=key):
+                    cli.return_value = dict(result, **{key: value})
+                    diagnose.reset_mock()
+                    with self.assertRaisesRegex(RuntimeError, 'wrong repository'):
+                        monitor.preflight()
+                    diagnose.assert_called_once_with()
+
+    @patch.object(monitor.Path, 'read_bytes', side_effect=FileNotFoundError)
+    @patch.object(monitor, 'cli', side_effect=RuntimeError('preflight failed'))
+    def test_missing_credential_preserves_original_error(self, _cli, _read):
+        with redirect_stdout(StringIO()) as out, self.assertRaisesRegex(RuntimeError, 'preflight failed'):
+            monitor.preflight()
+        self.assertEqual(out.getvalue(), 'HTTPS ref check unavailable\n')
 
     @patch.object(monitor.Path, 'read_bytes', return_value=b'fake-credentials')
     @patch.object(subprocess, 'run')
@@ -46,3 +58,7 @@ class PreflightTest(unittest.TestCase):
             'HTTPS ref check refs/heads/main present', 'HTTPS ref check refs/pull/1/head missing',
             'Fresh HTTPS fetch succeeded'])
         self.assertIn('+refs/pull/1/head:refs/zipci/incoming', run.call_args.args[0])
+
+
+if __name__ == '__main__':
+    unittest.main()
