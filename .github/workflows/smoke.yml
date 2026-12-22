@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Fetch the approved ZipCI source
         env:
-          SHA: b0b85ec3676fd2b973d0079726149f49ebfd2ccc
+          SHA: 353b1140ad477c9fc6d9fed47fba5497f6005f3f
         run: |
           test -c /dev/kvm
           [[ $SHA =~ ^[0-9a-f]{40}$ ]]
