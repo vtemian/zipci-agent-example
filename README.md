@@ -6,7 +6,7 @@ the file to force a failure, retries the failed job and then fixes the pull
 request. The driver checks the output of each job and its GitHub status.
 
 The [manual workflow](.github/workflows/smoke.yml) installs the pinned public
-[ZipCI revision](https://github.com/vtemian/zipci/commit/b0b85ec3676fd2b973d0079726149f49ebfd2ccc)
+[ZipCI revision](https://github.com/vtemian/zipci/commit/353b1140ad477c9fc6d9fed47fba5497f6005f3f)
 on an ephemeral Ubuntu KVM runner. [smoke.sh](smoke.sh) starts the service,
 discovers this repository, compares the preview with the committed pipeline
 and approves its digest. [monitor.py](monitor.py) coordinates the live test.

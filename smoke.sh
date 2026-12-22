@@ -34,6 +34,7 @@ service approve "${target[@]}" --alias demo --digest "$(jq -er .digest preview.j
     jq -e '.alias == "demo" and .webhook == "/github/demo" and (has("secret") | not)'
 service repos | jq -e --arg repo "$GITHUB_REPOSITORY" 'any(.repos[]; .alias == "demo" and .repo == $repo and .write)'
 
+python3 "$GITHUB_WORKSPACE/monitor.py" --preflight
 echo "Testing the webhook-only proxy and public route"
 nginx -e stderr -p "$PWD" -c "$GITHUB_WORKSPACE/webhook.conf" &
 pids+=("$!")
