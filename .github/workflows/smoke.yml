@@ -1,0 +1,84 @@
+name: ZipCI agent smoke test
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: write
+  pull-requests: read
+
+concurrency: zipci-agent-smoke
+
+jobs:
+  smoke:
+    if: >-
+      github.repository == 'vtemian/zipci-agent-example' &&
+      github.actor_id == '639771' && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.triggering_actor == github.actor
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch the approved ZipCI source
+        env:
+          SHA: b0b85ec3676fd2b973d0079726149f49ebfd2ccc
+        run: |
+          test -c /dev/kvm
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]]
+          git init -q "$RUNNER_TEMP/zipci"
+          cd "$RUNNER_TEMP/zipci"
+          git fetch --depth=1 https://github.com/vtemian/zipci.git "$SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$SHA"
+      - name: Prepare build tools and the temporary webhook proxy
+        run: |
+          curl -fsSL --retry 3 https://pkg.cloudflare.com/cloudflare-main.gpg |
+            sudo tee /usr/share/keyrings/cloudflare-main.gpg >/dev/null
+          echo 'deb [signed-by=/usr/share/keyrings/cloudflare-main.gpg] https://pkg.cloudflare.com/cloudflared any main' |
+            sudo tee /etc/apt/sources.list.d/cloudflared.list
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends busybox-static musl-tools nginx cloudflared
+          sudo systemctl stop nginx
+      - name: Install a static binary and provision a fresh worker
+        run: |
+          cd "$RUNNER_TEMP/zipci"
+          rustup target add x86_64-unknown-linux-musl
+          cargo build --locked --release --target x86_64-unknown-linux-musl
+          binary=target/x86_64-unknown-linux-musl/release/zipci
+          readelf -l "$binary" > "$RUNNER_TEMP/headers"
+          if grep 'INTERP' "$RUNNER_TEMP/headers"; then exit 1; fi
+          sudo install -o root -g root -m 0755 "$binary" /usr/bin/zipci
+          zipci --version
+          zipci server setup --json | tee "$RUNNER_TEMP/setup.json"
+          jq -e '.ok and .created and .user == "runner" and .profile == "/srv/zipci/bundle/profile.toml"' "$RUNNER_TEMP/setup.json"
+          test "$(stat -c '%u:%g:%a' /srv/zipci/bundle/profile.toml)" = 0:0:444
+          for file in /srv/zipci/dashboard/{owner.token,server.toml,client.toml}; do
+            test "$(stat -c '%U:%a' "$file")" = runner:600
+          done
+      - name: Load only the dispatch revision of the fixture and test the proxy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for file in zipci.toml smoke.sh webhook.conf monitor.py test_webhook.py test_monitor.py; do
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA" > "$file"
+          done
+          unset GH_TOKEN
+          python3 -B -m unittest -v
+      - name: Connect the service and check the live PR
+        env:
+          JOB_TOKEN: ${{ github.token }}
+          WEBHOOK_KEY: ${{ secrets.ZIPCI_EXAMPLE_WEBHOOK_KEY }}
+          AUTHOR: ${{ github.actor_id }}
+        run: |
+          umask 077
+          [[ $WEBHOOK_KEY =~ ^[0-9a-f]{64}$ && -n $JOB_TOKEN && $AUTHOR == 639771 ]]
+          private=$(mktemp -d "$RUNNER_TEMP/smoke.XXXXXXXX")
+          trap 'rm -rf -- "$private"' EXIT
+          cd "$private"
+          printf '%s' "$JOB_TOKEN" > github.token
+          printf '%s' "$WEBHOOK_KEY" > webhook.key
+          unset JOB_TOKEN WEBHOOK_KEY
+          sg kvm -c "bash '$GITHUB_WORKSPACE/smoke.sh'"
