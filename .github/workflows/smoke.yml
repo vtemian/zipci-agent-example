@@ -61,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for file in zipci.toml smoke.sh webhook.conf monitor.py test_webhook.py test_monitor.py; do
+          for file in zipci.toml smoke.sh webhook.conf monitor.py test_webhook.py test_monitor.py test_preflight.py; do
             gh api -H 'Accept: application/vnd.github.raw+json' \
               "repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA" > "$file"
           done
