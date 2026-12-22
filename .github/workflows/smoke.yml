@@ -23,7 +23,7 @@ jobs:
     steps:
       - name: Fetch the approved ZipCI source
         env:
-          SHA: b0b85ec3676fd2b973d0079726149f49ebfd2ccc
+          SHA: 353b1140ad477c9fc6d9fed47fba5497f6005f3f
         run: |
           test -c /dev/kvm
           [[ $SHA =~ ^[0-9a-f]{40}$ ]]
@@ -61,7 +61,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for file in zipci.toml smoke.sh webhook.conf monitor.py test_webhook.py test_monitor.py; do
+          for file in zipci.toml smoke.sh webhook.conf monitor.py test_webhook.py test_monitor.py test_preflight.py; do
             gh api -H 'Accept: application/vnd.github.raw+json' \
               "repos/$GITHUB_REPOSITORY/contents/$file?ref=$GITHUB_SHA" > "$file"
           done
