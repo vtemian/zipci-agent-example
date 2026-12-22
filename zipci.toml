@@ -1,0 +1,16 @@
+[jobs.prepare]
+inputs = []
+command = 'echo ready > "$ZIPCI_OUT/build.txt"'
+
+[jobs.verify]
+needs = ["prepare"]
+inputs = ["status.txt"]
+command = '''
+test "$(cat "$ZIPCI_DEPS/prepare/build.txt")" = ready
+if [ "$(cat status.txt)" = pass ]; then
+    echo "fixture passed"
+else
+    echo "fixture failed"
+    exit 1
+fi
+'''
