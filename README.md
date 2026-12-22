@@ -5,8 +5,8 @@ The second reads it and checks [status.txt](status.txt). This example changes
 the file to force a failure, retries the failed job and then fixes the pull
 request. The driver checks the output of each job and its GitHub status.
 
-The [manual workflow](.github/workflows/smoke.yml) installs the pinned public
-[ZipCI revision](https://github.com/vtemian/zipci/commit/353b1140ad477c9fc6d9fed47fba5497f6005f3f)
+The [manual workflow](.github/workflows/smoke.yml) defaults to the pinned public
+[ZipCI revision](https://github.com/vtemian/zipci/commit/26e2105d8961740e4beaf57812bfc22a9a0cdb59)
 on an ephemeral Ubuntu KVM runner. [smoke.sh](smoke.sh) starts the service,
 discovers this repository, compares the preview with the committed pipeline
 and approves its digest. [monitor.py](monitor.py) coordinates the live test.
@@ -25,8 +25,10 @@ permissions locally. No GitHub personal token goes into Actions.
 
 ## Dispatch
 
-Work in Bash from this repository with a clean copy of `main`. Keep the
-private key file until the hook has been removed. Verify there is no
+Use Bash and a clean copy of `main`. Review the exact public ZipCI commit
+before dispatch. The runner installs this binary with sudo. Only override
+`zipci_sha` with another reviewed full commit ID from that repository.
+Keep the private key file until the hook has been removed. Verify there is no
 existing secret named `ZIPCI_EXAMPLE_WEBHOOK_KEY` or running smoke job.
 
 ```bash
@@ -38,7 +40,7 @@ umask 077
 private=$(mktemp -d) || exit 1
 openssl rand -hex 32 | tr -d '\n' > "$private/key"
 gh secret set ZIPCI_EXAMPLE_WEBHOOK_KEY -R "$repo" < "$private/key"
-gh workflow run smoke.yml -R "$repo" --ref main
+gh workflow run smoke.yml -R "$repo" --ref main -f zipci_sha=26e2105d8961740e4beaf57812bfc22a9a0cdb59
 gh run list -R "$repo" -w smoke.yml -L 3 --json databaseId,headSha,status,url
 ```
 
